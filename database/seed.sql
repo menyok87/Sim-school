@@ -69,4 +69,8 @@ INSERT INTO invoices (invoice_number, student_id, academic_year_id, category, de
 SELECT 'INV/2026/11/' || LPAD(s.id::text, 6, '0'), s.id, c.academic_year_id, 'SPP', 'SPP November 2026', 11, 2026, 350000, '2026-11-10'
 FROM students s JOIN classes c ON c.id = s.class_id;
 
+-- Titik lokasi sekolah untuk presensi GPS (ganti dengan koordinat sekolah Anda)
+INSERT INTO geofences (name, latitude, longitude, radius_m)
+VALUES ('Kampus Utama', -6.175392, 106.827153, 150);
+
 COMMIT;

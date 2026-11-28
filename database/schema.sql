@@ -26,6 +26,7 @@ CREATE TYPE invoice_status     AS ENUM ('unpaid', 'pending', 'paid', 'partial', 
 CREATE TYPE payment_status     AS ENUM ('pending', 'success', 'failed', 'expired', 'refunded');
 CREATE TYPE notif_channel      AS ENUM ('whatsapp', 'email', 'push');
 CREATE TYPE notif_status       AS ENUM ('queued', 'sent', 'failed');
+CREATE TYPE attendance_method  AS ENUM ('manual', 'qr');
 
 -- -----------------------------------------------------------------------------
 -- Helper: trigger untuk otomatis mengisi updated_at
@@ -53,6 +54,10 @@ CREATE TABLE users (
   avatar_url      VARCHAR(255),
   is_active       BOOLEAN       NOT NULL DEFAULT TRUE,
   last_login_at   TIMESTAMPTZ,
+  -- Proteksi brute-force: akun dikunci sementara setelah N kali gagal login
+  failed_login_attempts SMALLINT NOT NULL DEFAULT 0,
+  locked_until          TIMESTAMPTZ,
+  password_changed_at   TIMESTAMPTZ,
   created_at      TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
   updated_at      TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
   deleted_at      TIMESTAMPTZ
@@ -202,6 +207,34 @@ ALTER TABLE schedules ADD CONSTRAINT ex_schedules_teacher_overlap
   );
 
 -- -----------------------------------------------------------------------------
+-- 4b. LOKASI SEKOLAH & SESI PRESENSI QR (lihat juga migrations/003_checkin.sql)
+--     geofences: titik sekolah; siswa dianggap di sekolah jika jarak <= radius_m.
+--     attendance_sessions: sesi QR yang dibuka guru. QR di layar guru adalah
+--     token HMAC turunan sesi ini yang berganti tiap 30 detik.
+-- -----------------------------------------------------------------------------
+CREATE TABLE geofences (
+  id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  name        VARCHAR(100)  NOT NULL,
+  latitude    NUMERIC(9,6)  NOT NULL CHECK (latitude BETWEEN -90 AND 90),
+  longitude   NUMERIC(9,6)  NOT NULL CHECK (longitude BETWEEN -180 AND 180),
+  radius_m    INTEGER       NOT NULL DEFAULT 150 CHECK (radius_m BETWEEN 20 AND 5000),
+  is_active   BOOLEAN       NOT NULL DEFAULT TRUE,
+  created_at  TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
+  updated_at  TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE attendance_sessions (
+  id               BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  schedule_id      BIGINT       NOT NULL REFERENCES schedules(id) ON DELETE CASCADE,
+  attendance_date  DATE         NOT NULL,
+  opened_by        BIGINT       REFERENCES users(id) ON DELETE SET NULL,
+  opened_at        TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+  closes_at        TIMESTAMPTZ  NOT NULL,          -- otomatis berakhir di jam selesai pelajaran
+  closed_at        TIMESTAMPTZ,                    -- diisi jika guru menutup lebih awal
+  CONSTRAINT uq_attendance_session UNIQUE (schedule_id, attendance_date)
+);
+
+-- -----------------------------------------------------------------------------
 -- 5. PRESENSI — per siswa, per jadwal (jam pelajaran), per tanggal
 --    Status 'bolos' dibedakan dari 'alpa': siswa tercatat hadir di sekolah
 --    (mis. presensi jam pertama) tetapi tidak masuk di jam pelajaran ini.
@@ -215,6 +248,14 @@ CREATE TABLE attendances (
   note               VARCHAR(255),
   recorded_by        BIGINT             REFERENCES users(id) ON DELETE SET NULL,
   parent_notified_at TIMESTAMPTZ,       -- diisi saat WA ke orang tua berhasil terkirim
+  -- Presensi mandiri (scan QR + GPS)
+  method              attendance_method NOT NULL DEFAULT 'manual',
+  session_id          BIGINT            REFERENCES attendance_sessions(id) ON DELETE SET NULL,
+  checked_in_at       TIMESTAMPTZ,
+  latitude            NUMERIC(9,6),
+  longitude           NUMERIC(9,6),
+  location_accuracy_m NUMERIC(7,1),
+  distance_m          NUMERIC(8,1),     -- jarak ke titik sekolah terdekat saat scan
   created_at         TIMESTAMPTZ        NOT NULL DEFAULT NOW(),
   updated_at         TIMESTAMPTZ        NOT NULL DEFAULT NOW(),
   -- 1 siswa hanya punya 1 catatan presensi untuk 1 jadwal di 1 tanggal (kunci UPSERT)
@@ -314,6 +355,30 @@ CREATE TABLE notification_logs (
 );
 CREATE INDEX idx_notification_logs_ref ON notification_logs (reference_table, reference_id);
 CREATE INDEX idx_notification_logs_status ON notification_logs (status, created_at);
+
+-- -----------------------------------------------------------------------------
+-- 9. REFRESH TOKEN — sesi login per perangkat (lihat juga migrations/002_auth.sql)
+--    * Disimpan sebagai HASH SHA-256: jika database bocor, token tidak bisa dipakai.
+--    * family_id: rangkaian token hasil rotasi dari satu kali login. Token lama yang
+--      dipakai ulang (indikasi dicuri) -> seluruh family dicabut.
+-- -----------------------------------------------------------------------------
+CREATE TABLE refresh_tokens (
+  id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id       BIGINT       NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash    CHAR(64)     NOT NULL UNIQUE,
+  family_id     UUID         NOT NULL,
+  device_name   VARCHAR(100),
+  ip_address    VARCHAR(45),
+  user_agent    VARCHAR(255),
+  expires_at    TIMESTAMPTZ  NOT NULL,
+  revoked_at    TIMESTAMPTZ,
+  replaced_by   BIGINT       REFERENCES refresh_tokens(id) ON DELETE SET NULL,
+  last_used_at  TIMESTAMPTZ,
+  created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+CREATE INDEX idx_refresh_tokens_user   ON refresh_tokens (user_id) WHERE revoked_at IS NULL;
+CREATE INDEX idx_refresh_tokens_family ON refresh_tokens (family_id);
+CREATE INDEX idx_refresh_tokens_expiry ON refresh_tokens (expires_at);
 
 -- -----------------------------------------------------------------------------
 -- Pasang trigger updated_at ke semua tabel yang memiliki kolom tersebut

@@ -44,3 +44,15 @@ export async function isChildOfParentUser(studentId, parentUserId, db = pool) {
   );
   return rowCount > 0;
 }
+
+/** Profil siswa berdasarkan akun login (role siswa) */
+export async function findByUserId(userId, db = pool) {
+  const { rows } = await db.query(
+    `SELECT s.id, s.user_id, s.class_id, s.nis, u.name
+       FROM students s
+       JOIN users u ON u.id = s.user_id
+      WHERE s.user_id = $1 AND u.deleted_at IS NULL AND u.is_active`,
+    [userId],
+  );
+  return rows[0] ?? null;
+}

@@ -41,7 +41,7 @@ backend/
 ├── package.json
 ├── .env.example
 ├── scripts/
-│   └── dev-token.js              # generate JWT untuk testing lokal
+│   └── dev-token.js              # generate access token untuk testing lokal
 └── src/
     ├── server.js                 # entry point: cek DB, listen, graceful shutdown
     ├── app.js                    # konfigurasi express (helmet, cors, rate limit, routes)
@@ -50,21 +50,33 @@ backend/
     │   └── database.js           # pg Pool, query(), withTransaction()
     ├── routes/
     │   ├── index.js              # registry semua modul → /api/v1
-    │   └── attendance.routes.js
+    │   ├── auth.routes.js        # + rate limiter login/refresh
+    │   ├── attendance.routes.js
+    │   ├── schedule.routes.js    # GET /schedules?date= (jadwal + progres presensi)
+    │   └── attendanceSession.routes.js  # sesi QR presensi (guru)
     ├── middlewares/
     │   ├── auth.middleware.js    # verifikasi JWT → req.user
     │   ├── role.middleware.js    # authorize('admin','guru')
     │   ├── validate.middleware.js# validasi Zod → req.validated
     │   └── error.middleware.js   # 404 + error handler terpusat
     ├── validators/
-    │   └── attendance.validator.js
+    │   ├── auth.validator.js
+    │   ├── attendance.validator.js
+    │   └── schedule.validator.js
     ├── controllers/
-    │   └── attendance.controller.js
+    │   ├── auth.controller.js
+    │   ├── attendance.controller.js
+    │   └── schedule.controller.js
     ├── services/
+    │   ├── auth.service.js                     # login, rotasi refresh token, lockout, ganti password
     │   ├── attendance.service.js               # logika bisnis presensi
+    │   ├── schedule.service.js                 # jadwal per tanggal
+    │   ├── checkIn.service.js                  # sesi QR & presensi mandiri (QR + geofence)
     │   ├── attendanceNotification.service.js   # susun & kirim WA ke orang tua
     │   └── whatsapp.service.js                 # client Whacenter (retry, timeout, dry-run)
     ├── models/
+    │   ├── user.model.js
+    │   ├── refreshToken.model.js
     │   ├── attendance.model.js
     │   ├── schedule.model.js
     │   ├── student.model.js
@@ -73,12 +85,16 @@ backend/
         ├── ApiError.js           # error terstruktur (400/401/403/404/409/422)
         ├── response.js           # format response sukses seragam
         ├── logger.js             # logger JSON
+        ├── token.js              # JWT access token, refresh token & hash
+        ├── qrToken.js            # token QR presensi berganti tiap 30 detik (HMAC)
+        ├── geo.js                # jarak Haversine (geofence)
+        ├── password.js           # bcrypt hash/verify
         ├── phone.js              # normalisasi 08xx → 628xx
         └── date.js               # helper tanggal & zona WIB
 ```
 
 Modul berikutnya mengikuti pola yang sama (satu set file per modul):
-`auth`, `users`, `classes`, `subjects`, `schedules`, `grades`, `invoices`, `payments`
+`users`, `classes`, `subjects`, `schedules`, `grades`, `invoices`, `payments`
 (termasuk `payments.webhook` untuk callback payment gateway), plus `jobs/` untuk
 cron (pengingat SPP jatuh tempo, retry notifikasi gagal).
 
@@ -107,8 +123,7 @@ frontend/
     │
     ├── app/                      # “kerangka” aplikasi
     │   ├── router.jsx            # definisi route + lazy loading per halaman
-    │   ├── ProtectedRoute.jsx    # guard login + role
-    │   └── providers.jsx
+    │   └── guards.jsx            # ProtectedRoute (login + role), GuestRoute, SplashScreen
     │
     ├── layouts/
     │   ├── MobileLayout.jsx      # app bar + bottom navigation (gaya Flutter/Material)
@@ -122,17 +137,20 @@ frontend/
     │
     ├── features/                 # ⭐ satu folder per domain
     │   ├── auth/
-    │   │   ├── api.js            # login, logout, me
-    │   │   ├── hooks/useLogin.js
-    │   │   ├── pages/LoginPage.jsx
-    │   │   └── store.js          # Zustand: token, user, role (persist ke Capacitor Preferences)
+    │   │   ├── api.js            # login, logout, me, sessions, ganti password
+    │   │   ├── store.js          # Zustand: status sesi + data user (token TIDAK di sini)
+    │   │   ├── components/       # ChangePasswordForm, SessionList
+    │   │   └── pages/            # LoginPage, ProfilePage
     │   ├── dashboard/
     │   │   └── pages/            # AdminDashboard, GuruDashboard, SiswaDashboard, OrtuDashboard
     │   ├── attendance/
-    │   │   ├── api.js            # getSheet, submitBulk, updateOne, getStudentHistory
-    │   │   ├── hooks/            # useAttendanceSheet, useSubmitAttendance (React Query)
-    │   │   ├── components/       # StudentAttendanceRow, StatusChips, AttendanceSummary
-    │   │   └── pages/            # TakeAttendancePage (guru), AttendanceHistoryPage (siswa/ortu)
+    │   │   ├── api.js            # fetchSchedules, fetchSheet, submitAttendance, fetchStudentHistory + query keys
+    │   │   ├── components/       # StatusPicker, DateNavigator
+    │   │   └── pages/            # ScheduleListPage & AttendanceSheetPage (guru/admin), AttendanceHistoryPage (siswa/ortu)
+    │   ├── checkin/
+    │   │   ├── api.js            # openSession, fetchQr, closeSession, checkIn
+    │   │   ├── components/       # QrCode (canvas)
+    │   │   └── pages/            # QrSessionPage (guru), ScanPage (siswa: kamera + GPS)
     │   ├── schedules/
     │   ├── grades/
     │   ├── classes/
@@ -141,9 +159,13 @@ frontend/
     │   └── finance/              # invoices, checkout payment gateway, riwayat bayar
     │
     ├── lib/
-    │   ├── axios.js              # instance axios: baseURL, inject JWT, handle 401 → logout
+    │   ├── api.js                # instance axios: inject token, 401 → refresh → ulangi request
+    │   ├── session.js            # pemegang token + refresh single-flight & lintas tab (Web Locks)
+    │   ├── storage.js            # @capacitor/preferences (SharedPreferences / localStorage)
+    │   ├── device.js             # nama perangkat untuk daftar sesi
+    │   ├── geolocation.js        # GPS via @capacitor/geolocation (native & web)
     │   ├── queryClient.js        # konfigurasi React Query (cache, retry)
-    │   └── capacitor.js          # wrapper plugin native: Preferences, PushNotifications, Camera
+    │   └── cn.js
     │
     ├── hooks/                    # hook umum: useDebounce, useMediaQuery, useOnlineStatus
     ├── constants/                # roles.js, attendanceStatus.js (label + warna chip)
@@ -157,7 +179,8 @@ frontend/
 | Server state (data API)             | **TanStack React Query**               | cache, refetch, optimistic update, offline retry   |
 | Client/global state (auth, tema)    | **Zustand**                            | ringan, tanpa boilerplate, mudah di-persist        |
 | Form                                | **React Hook Form + Zod**              | validasi skema sama dengan backend                 |
-| Penyimpanan token di Android        | **@capacitor/preferences**             | lebih aman & persisten dibanding localStorage di WebView |
+| Access token                        | variabel modul di `lib/session.js`     | hanya di memori, tidak bisa dibaca dari storage    |
+| Refresh token                       | **@capacitor/preferences**             | persisten (SharedPreferences di Android, localStorage di web) |
 
 Dengan React Query, sebagian besar data **tidak** perlu disimpan di store global,
 sehingga store tetap kecil dan re-render minimal.

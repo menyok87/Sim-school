@@ -10,6 +10,8 @@ import { authenticate } from '../middlewares/auth.middleware.js';
 import { authorize } from '../middlewares/role.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
 import * as AttendanceController from '../controllers/attendance.controller.js';
+import * as CheckInController from '../controllers/checkIn.controller.js';
+import { checkInBody } from '../validators/checkIn.validator.js';
 import {
   bulkAttendanceBody,
   listAttendanceQuery,
@@ -29,6 +31,14 @@ router.post(
   authorize('admin', 'guru'),
   validate({ body: bulkAttendanceBody }),
   AttendanceController.recordBulk,
+);
+
+// Presensi mandiri siswa: scan QR guru + lokasi GPS
+router.post(
+  '/check-in',
+  authorize('siswa'),
+  validate({ body: checkInBody }),
+  CheckInController.checkIn,
 );
 
 router.get(
