@@ -20,6 +20,10 @@ const ScanPage = lazy(() => import('../features/checkin/pages/ScanPage'));
 const InvoiceListPage = lazy(() => import('../features/finance/pages/InvoiceListPage'));
 const InvoiceDetailPage = lazy(() => import('../features/finance/pages/InvoiceDetailPage'));
 const FinanceAdminPage = lazy(() => import('../features/finance/pages/FinanceAdminPage'));
+const TeachingListPage = lazy(() => import('../features/grades/pages/TeachingListPage'));
+const ClassSubjectPage = lazy(() => import('../features/grades/pages/ClassSubjectPage'));
+const ScoreSheetPage = lazy(() => import('../features/grades/pages/ScoreSheetPage'));
+const StudentGradesPage = lazy(() => import('../features/grades/pages/StudentGradesPage'));
 
 const page = (Component) => (
   <Suspense fallback={<SplashScreen />}><Component /></Suspense>
@@ -39,13 +43,17 @@ export const router = createBrowserRouter([
         { path: 'profil', element: page(ProfilePage) },
         {
           element: <ProtectedRoute roles={[ROLES.ADMIN, ROLES.GURU]} />,
-          children: [{ path: 'presensi', element: page(ScheduleListPage) }],
+          children: [
+            { path: 'presensi', element: page(ScheduleListPage) },
+            { path: 'nilai', element: page(TeachingListPage) },
+          ],
         },
         {
           element: <ProtectedRoute roles={[ROLES.SISWA, ROLES.ORANG_TUA]} />,
           children: [
             { path: 'riwayat-presensi', element: page(AttendanceHistoryPage) },
             { path: 'tagihan', element: page(InvoiceListPage) },
+            { path: 'nilai-saya', element: page(StudentGradesPage) },
           ],
         },
         {
@@ -61,6 +69,8 @@ export const router = createBrowserRouter([
     children: [
       { path: '/presensi/:scheduleId', element: page(AttendanceSheetPage) },
       { path: '/presensi/:scheduleId/qr', element: page(QrSessionPage) },
+      { path: '/nilai/:classId/:subjectId', element: page(ClassSubjectPage) },
+      { path: '/nilai/penilaian/:id', element: page(ScoreSheetPage) },
     ],
   },
   {

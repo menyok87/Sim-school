@@ -3,7 +3,7 @@
  * Di layar lebar konten dibatasi max-w agar tetap nyaman dibaca.
  */
 import { NavLink, Outlet } from 'react-router';
-import { ClipboardCheck, Home, Receipt, ScanLine, UserRound, Wallet } from 'lucide-react';
+import { ClipboardCheck, GraduationCap, Home, Receipt, ScanLine, UserRound, Wallet } from 'lucide-react';
 import { useAuthStore } from '../features/auth/store';
 import { cn } from '../lib/cn';
 
@@ -22,6 +22,9 @@ function navFor(role) {
     // Siswa: tombol Scan presensi selalu dekat dengan jempol
     ...(role === 'siswa' ? [{ to: '/scan', label: 'Scan', icon: ScanLine }] : []),
     attendance,
+    // Nilai: guru/admin menginput, orang tua melihat. Siswa membuka lewat menu Beranda
+    // (navigasi bawahnya sudah 5 tab: Beranda, Scan, Presensi, Tagihan, Profil).
+    ...(role === 'siswa' ? [] : [{ to: role === 'orang_tua' ? '/nilai-saya' : '/nilai', label: 'Nilai', icon: GraduationCap }]),
     ...(finance ? [finance] : []),
     { to: '/profil', label: 'Profil', icon: UserRound },
   ];

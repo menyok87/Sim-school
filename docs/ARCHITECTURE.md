@@ -54,7 +54,8 @@ backend/
     │   ├── attendance.routes.js
     │   ├── schedule.routes.js    # GET /schedules?date= (jadwal + progres presensi)
     │   ├── attendanceSession.routes.js  # sesi QR presensi (guru)
-    │   └── payment.routes.js     # /invoices & /payments (QRIS, webhook)
+    │   ├── payment.routes.js     # /invoices & /payments (QRIS, webhook)
+    │   └── grade.routes.js       # /grades & /assessments (input nilai, rekap, rapor)
     ├── middlewares/
     │   ├── auth.middleware.js    # verifikasi JWT → req.user
     │   ├── role.middleware.js    # authorize('admin','guru')
@@ -74,6 +75,7 @@ backend/
     │   ├── schedule.service.js                 # jadwal per tanggal
     │   ├── checkIn.service.js                  # sesi QR & presensi mandiri (QR + geofence)
     │   ├── payment.service.js                  # tagihan, QRIS, webhook idempoten, bukti bayar WA
+    │   ├── grade.service.js                    # penilaian, input nilai, rekap + CSV, rapor siswa
     │   └── payment/
     │       ├── gateway.js                      # pemilih adapter (PAYMENT_PROVIDER)
     │       └── providers/                      # midtrans.provider.js, mock.provider.js
@@ -85,6 +87,7 @@ backend/
     │   ├── invoice.model.js
     │   ├── payment.model.js
     │   ├── paymentNotification.model.js
+    │   ├── assessment.model.js   # penilaian & nilai
     │   ├── attendance.model.js
     │   ├── schedule.model.js
     │   ├── student.model.js
@@ -97,6 +100,7 @@ backend/
         ├── qrToken.js            # token QR presensi berganti tiap 30 detik (HMAC)
         ├── geo.js                # jarak Haversine (geofence)
         ├── money.js              # format rupiah, nama bulan
+        ├── grading.js            # rata-rata berbobot, predikat A–D, statistik
         ├── password.js           # bcrypt hash/verify
         ├── phone.js              # normalisasi 08xx → 628xx
         └── date.js               # helper tanggal & zona WIB
@@ -140,8 +144,8 @@ frontend/
     │   └── AuthLayout.jsx
     │
     ├── components/               # komponen UI generik, tanpa logika bisnis
-    │   ├── ui/                   # Button, Card, GlassCard, Input, Select, Badge, Modal,
-    │   │                         # BottomSheet, Skeleton, Avatar, EmptyState, Toast
+    │   ├── ui/                   # Button, GlassCard, Input, Alert, Spinner, BottomSheet,
+    │   │                         # PageHeader, QrCode
     │   └── navigation/           # AppBar, BottomNav, Drawer
     │
     ├── features/                 # ⭐ satu folder per domain
@@ -162,6 +166,9 @@ frontend/
     │   │   └── pages/            # QrSessionPage (guru), ScanPage (siswa: kamera + GPS)
     │   ├── schedules/
     │   ├── grades/
+    │   │   ├── api.js            # teaching, assessments, scores, recap (+ unduh CSV), rapor
+    │   │   ├── components/       # AssessmentForm, PredicateBadge
+    │   │   └── pages/            # TeachingListPage, ClassSubjectPage, ScoreSheetPage (guru), StudentGradesPage
     │   ├── classes/
     │   ├── subjects/
     │   ├── users/

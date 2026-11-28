@@ -266,7 +266,27 @@ CREATE INDEX idx_attendances_date_status  ON attendances (attendance_date, statu
 
 -- -----------------------------------------------------------------------------
 -- 6. NILAI
+--    assessments: satu kegiatan penilaian untuk satu kelas & mapel
+--                 (mis. "UH Bab 3 - Vektor"); nilai tiap siswa ada di grades.
+--    (lihat juga migrations/005_assessments.sql)
 -- -----------------------------------------------------------------------------
+CREATE TABLE assessments (
+  id                BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  academic_year_id  BIGINT        NOT NULL REFERENCES academic_years(id) ON DELETE RESTRICT,
+  class_id          BIGINT        NOT NULL REFERENCES classes(id)        ON DELETE CASCADE,
+  subject_id        BIGINT        NOT NULL REFERENCES subjects(id)       ON DELETE RESTRICT,
+  teacher_id        BIGINT        REFERENCES teachers(id)                ON DELETE SET NULL,
+  created_by        BIGINT        REFERENCES users(id)                   ON DELETE SET NULL,
+  type              grade_type    NOT NULL,
+  title             VARCHAR(100)  NOT NULL,
+  description       TEXT,
+  assessed_at       DATE          NOT NULL,
+  weight            NUMERIC(5,2)  NOT NULL DEFAULT 1 CHECK (weight > 0 AND weight <= 100),
+  created_at        TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
+  updated_at        TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+);
+CREATE INDEX idx_assessments_class_subject ON assessments (class_id, subject_id, academic_year_id, assessed_at);
+
 CREATE TABLE grades (
   id                BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   student_id        BIGINT        NOT NULL REFERENCES students(id)       ON DELETE CASCADE,
@@ -279,11 +299,45 @@ CREATE TABLE grades (
   weight            NUMERIC(5,2)  NOT NULL DEFAULT 1 CHECK (weight > 0), -- bobot untuk rata-rata
   note              TEXT,
   assessed_at       DATE          NOT NULL DEFAULT CURRENT_DATE,
+  assessment_id     BIGINT        REFERENCES assessments(id)             ON DELETE CASCADE,
   created_at        TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
   updated_at        TIMESTAMPTZ   NOT NULL DEFAULT NOW()
 );
 CREATE INDEX idx_grades_student_year ON grades (student_id, academic_year_id, subject_id);
 CREATE INDEX idx_grades_subject_year ON grades (subject_id, academic_year_id);
+-- Satu siswa hanya punya satu nilai per penilaian (kunci UPSERT)
+CREATE UNIQUE INDEX uq_grades_assessment_student ON grades (assessment_id, student_id) WHERE assessment_id IS NOT NULL;
+
+-- Kolom mapel/jenis/judul/bobot/tanggal di grades disalin dari penilaiannya
+-- (memudahkan query rapor). Trigger menjaga salinan itu SELALU sama.
+CREATE OR REPLACE FUNCTION grades_fill_from_assessment() RETURNS TRIGGER AS $$
+BEGIN
+  IF NEW.assessment_id IS NOT NULL THEN
+    SELECT a.subject_id, a.teacher_id, a.academic_year_id, a.type, a.title, a.weight, a.assessed_at
+      INTO NEW.subject_id, NEW.teacher_id, NEW.academic_year_id, NEW.type, NEW.title, NEW.weight, NEW.assessed_at
+      FROM assessments a WHERE a.id = NEW.assessment_id;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_grades_fill_from_assessment
+  BEFORE INSERT OR UPDATE OF assessment_id ON grades
+  FOR EACH ROW EXECUTE FUNCTION grades_fill_from_assessment();
+
+CREATE OR REPLACE FUNCTION assessments_sync_grades() RETURNS TRIGGER AS $$
+BEGIN
+  UPDATE grades
+     SET subject_id = NEW.subject_id, teacher_id = NEW.teacher_id, academic_year_id = NEW.academic_year_id,
+         type = NEW.type, title = NEW.title, weight = NEW.weight, assessed_at = NEW.assessed_at
+   WHERE assessment_id = NEW.id;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_assessments_sync_grades
+  AFTER UPDATE OF subject_id, teacher_id, academic_year_id, type, title, weight, assessed_at ON assessments
+  FOR EACH ROW EXECUTE FUNCTION assessments_sync_grades();
 
 -- -----------------------------------------------------------------------------
 -- 7. KEUANGAN — tagihan (invoices) & transaksi payment gateway (payments)
