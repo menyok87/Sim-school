@@ -15,6 +15,8 @@ const ProfilePage = lazy(() => import('../features/auth/pages/ProfilePage'));
 const ScheduleListPage = lazy(() => import('../features/attendance/pages/ScheduleListPage'));
 const AttendanceSheetPage = lazy(() => import('../features/attendance/pages/AttendanceSheetPage'));
 const AttendanceHistoryPage = lazy(() => import('../features/attendance/pages/AttendanceHistoryPage'));
+const QrSessionPage = lazy(() => import('../features/checkin/pages/QrSessionPage'));
+const ScanPage = lazy(() => import('../features/checkin/pages/ScanPage'));
 
 const page = (Component) => (
   <Suspense fallback={<SplashScreen />}><Component /></Suspense>
@@ -46,7 +48,14 @@ export const router = createBrowserRouter([
   {
     // Halaman detail layar penuh (tanpa bottom nav), seperti "push route" di Flutter
     element: <ProtectedRoute roles={[ROLES.ADMIN, ROLES.GURU]} />,
-    children: [{ path: '/presensi/:scheduleId', element: page(AttendanceSheetPage) }],
+    children: [
+      { path: '/presensi/:scheduleId', element: page(AttendanceSheetPage) },
+      { path: '/presensi/:scheduleId/qr', element: page(QrSessionPage) },
+    ],
+  },
+  {
+    element: <ProtectedRoute roles={[ROLES.SISWA]} />,
+    children: [{ path: '/scan', element: page(ScanPage) }],
   },
   { path: '*', element: <Navigate to="/" replace /> },
 ]);

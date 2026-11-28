@@ -3,7 +3,7 @@
  * ditandai "Segera" dan akan diisi pada tahap berikutnya.
  */
 import {
-  BookOpen, CalendarDays, ClipboardCheck, GraduationCap, Receipt, School, Users, Wallet,
+  ScanLine, BookOpen, CalendarDays, ClipboardCheck, GraduationCap, Receipt, School, Users, Wallet,
 } from 'lucide-react';
 import { Link } from 'react-router';
 import { useAuthStore } from '../../auth/store';
@@ -27,6 +27,7 @@ const MENUS = {
     { label: 'Kelas Saya', icon: School },
   ],
   siswa: [
+    { label: 'Scan Presensi', icon: ScanLine, to: '/scan' },
     { label: 'Jadwal', icon: CalendarDays },
     { label: 'Presensi Saya', icon: ClipboardCheck, to: '/riwayat-presensi' },
     { label: 'Nilai', icon: GraduationCap },

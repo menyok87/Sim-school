@@ -52,7 +52,8 @@ backend/
     │   ├── index.js              # registry semua modul → /api/v1
     │   ├── auth.routes.js        # + rate limiter login/refresh
     │   ├── attendance.routes.js
-    │   └── schedule.routes.js    # GET /schedules?date= (jadwal + progres presensi)
+    │   ├── schedule.routes.js    # GET /schedules?date= (jadwal + progres presensi)
+    │   └── attendanceSession.routes.js  # sesi QR presensi (guru)
     ├── middlewares/
     │   ├── auth.middleware.js    # verifikasi JWT → req.user
     │   ├── role.middleware.js    # authorize('admin','guru')
@@ -70,6 +71,7 @@ backend/
     │   ├── auth.service.js                     # login, rotasi refresh token, lockout, ganti password
     │   ├── attendance.service.js               # logika bisnis presensi
     │   ├── schedule.service.js                 # jadwal per tanggal
+    │   ├── checkIn.service.js                  # sesi QR & presensi mandiri (QR + geofence)
     │   ├── attendanceNotification.service.js   # susun & kirim WA ke orang tua
     │   └── whatsapp.service.js                 # client Whacenter (retry, timeout, dry-run)
     ├── models/
@@ -84,6 +86,8 @@ backend/
         ├── response.js           # format response sukses seragam
         ├── logger.js             # logger JSON
         ├── token.js              # JWT access token, refresh token & hash
+        ├── qrToken.js            # token QR presensi berganti tiap 30 detik (HMAC)
+        ├── geo.js                # jarak Haversine (geofence)
         ├── password.js           # bcrypt hash/verify
         ├── phone.js              # normalisasi 08xx → 628xx
         └── date.js               # helper tanggal & zona WIB
@@ -143,6 +147,10 @@ frontend/
     │   │   ├── api.js            # fetchSchedules, fetchSheet, submitAttendance, fetchStudentHistory + query keys
     │   │   ├── components/       # StatusPicker, DateNavigator
     │   │   └── pages/            # ScheduleListPage & AttendanceSheetPage (guru/admin), AttendanceHistoryPage (siswa/ortu)
+    │   ├── checkin/
+    │   │   ├── api.js            # openSession, fetchQr, closeSession, checkIn
+    │   │   ├── components/       # QrCode (canvas)
+    │   │   └── pages/            # QrSessionPage (guru), ScanPage (siswa: kamera + GPS)
     │   ├── schedules/
     │   ├── grades/
     │   ├── classes/
@@ -155,6 +163,7 @@ frontend/
     │   ├── session.js            # pemegang token + refresh single-flight & lintas tab (Web Locks)
     │   ├── storage.js            # @capacitor/preferences (SharedPreferences / localStorage)
     │   ├── device.js             # nama perangkat untuk daftar sesi
+    │   ├── geolocation.js        # GPS via @capacitor/geolocation (native & web)
     │   ├── queryClient.js        # konfigurasi React Query (cache, retry)
     │   └── cn.js
     │

@@ -23,8 +23,10 @@ Role: **Admin**, **Guru**, **Siswa**, **Orang Tua**.
 createdb sim_sekolah
 psql -d sim_sekolah -f database/schema.sql
 psql -d sim_sekolah -f database/seed.sql
-#    Database dari Tahap 1? cukup jalankan migrasinya:
+#    Database lama? jalankan migrasi yang belum pernah dijalankan, berurutan:
 #    psql -d sim_sekolah -f database/migrations/002_auth.sql
+#    psql -d sim_sekolah -f database/migrations/003_checkin.sql
+#    lalu isi titik lokasi sekolah (lihat "Presensi mandiri" di bawah)
 
 # 2. API
 cd backend
@@ -52,6 +54,51 @@ npm run cap:open              # buka di Android Studio → Build APK
 ```
 
 Pastikan `https://localhost` ada di `CORS_ORIGINS` backend (origin WebView Capacitor).
+
+Setelah `npx cap add android`, tambahkan izin berikut di `android/app/src/main/AndroidManifest.xml`
+(di dalam `<manifest>`), dibutuhkan fitur scan presensi:
+
+```xml
+<uses-permission android:name="android.permission.CAMERA" />
+<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+<uses-feature android:name="android.hardware.location.gps" android:required="false" />
+```
+
+## Presensi mandiri siswa (scan QR + GPS)
+
+1. **Guru** membuka lembar presensi hari ini → tombol **QR** → QR tampil di HP/laptop/proyektor.
+   Sesi bisa dibuka mulai 15 menit sebelum jam pelajaran dan otomatis tertutup di jam selesai.
+2. **Siswa** membuka tab **Scan** → kamera & GPS menyala bersamaan → QR terbaca → presensi terkirim.
+3. Server mencatat **Hadir** (≤ 10 menit setelah jam mulai) atau **Terlambat**, memakai jam server.
+4. Guru menutup sesi → **"Belum scan → Alpa"** → Simpan (WA otomatis ke orang tua siswa yang Alpa).
+
+Lapisan keamanan:
+- QR berisi token HMAC yang **berganti tiap 30 detik** (token periode sebelumnya masih diterima),
+  sehingga foto QR yang dikirim ke grup cepat kedaluwarsa. Token tidak disimpan di database.
+- Siswa harus anggota kelas jadwal tsb; scan tidak pernah menimpa presensi yang sudah diisi guru.
+- Lokasi harus dalam radius titik sekolah (`geofences`) dan akurasi GPS ≤ 150 m.
+  Koordinat, akurasi & jarak disimpan di `attendances` untuk audit.
+- Keterbatasan: lokasi berasal dari perangkat, jadi aplikasi "fake GPS" tetap mungkin. QR berputar
+  yang hanya tampil di kelas adalah lapisan utamanya.
+
+Atur titik sekolah (bisa lebih dari satu kampus):
+
+```sql
+INSERT INTO geofences (name, latitude, longitude, radius_m)
+VALUES ('Kampus Utama', -6.175392, 106.827153, 150);   -- ambil koordinat dari Google Maps
+```
+
+| Method | Endpoint | Role | Keterangan |
+|--------|----------|------|------------|
+| `POST` | `/api/v1/attendance-sessions` | admin, guru | `{ schedule_id }` → buka/buka kembali sesi QR hari ini |
+| `GET` | `/api/v1/attendance-sessions/:id/qr` | admin, guru | Token QR terkini, `rotates_in`, jumlah yang sudah scan |
+| `POST` | `/api/v1/attendance-sessions/:id/close` | admin, guru | Tutup sesi lebih awal |
+| `POST` | `/api/v1/attendances/check-in` | siswa | `{ qr_token, latitude, longitude, accuracy }` |
+
+Kode error check-in: `QR_INVALID`, `QR_EXPIRED`, `SESSION_CLOSED` (410), `WRONG_CLASS`, `OUTSIDE_SCHOOL`,
+`LOCATION_INACCURATE`, `GEOFENCE_NOT_SET`, `ALREADY_RECORDED` (409). Pengaturan ada di `.env`
+(`QR_ROTATE_SECONDS`, `CHECKIN_OPEN_BEFORE_MINUTES`, `CHECKIN_LATE_MINUTES`, `CHECKIN_MAX_ACCURACY_M`).
 
 ## API Auth — `/api/v1/auth`
 

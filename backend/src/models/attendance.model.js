@@ -58,7 +58,8 @@ export async function bulkUpsert({ scheduleId, date, recordedBy, records }, db =
 export async function findByScheduleAndDate(scheduleId, classId, date, db = pool) {
   const { rows } = await db.query(
     `SELECT s.id AS student_id, s.nis, u.name AS student_name,
-            a.id AS attendance_id, a.status, a.note, a.parent_notified_at, a.updated_at
+            a.id AS attendance_id, a.status, a.note, a.parent_notified_at, a.updated_at,
+            a.method, a.checked_in_at, a.distance_m
        FROM students s
        JOIN users u ON u.id = s.user_id AND u.deleted_at IS NULL AND u.is_active
        LEFT JOIN attendances a
@@ -183,4 +184,32 @@ export async function findNotificationContext(attendanceIds, db = pool) {
     [attendanceIds],
   );
   return rows;
+}
+
+/**
+ * Catat presensi mandiri (scan QR). TIDAK menimpa presensi yang sudah ada:
+ * jika guru sudah mengisi (atau siswa sudah scan), INSERT diabaikan dan
+ * fungsi mengembalikan null.
+ */
+export async function insertCheckIn(c, db = pool) {
+  const { rows } = await db.query(
+    `INSERT INTO attendances
+       (schedule_id, student_id, attendance_date, status, recorded_by, method, session_id,
+        checked_in_at, latitude, longitude, location_accuracy_m, distance_m)
+     VALUES ($1, $2, $3, $4, $5, 'qr', $6, NOW(), $7, $8, $9, $10)
+     ON CONFLICT (schedule_id, student_id, attendance_date) DO NOTHING
+     RETURNING id, status, checked_in_at, distance_m`,
+    [c.scheduleId, c.studentId, c.date, c.status, c.recordedBy, c.sessionId,
+      c.latitude, c.longitude, c.accuracy, c.distance],
+  );
+  return rows[0] ?? null;
+}
+
+export async function findOne(scheduleId, studentId, date, db = pool) {
+  const { rows } = await db.query(
+    `SELECT id, status, method, checked_in_at FROM attendances
+      WHERE schedule_id = $1 AND student_id = $2 AND attendance_date = $3`,
+    [scheduleId, studentId, date],
+  );
+  return rows[0] ?? null;
 }

@@ -31,6 +31,12 @@ const schema = z.object({
   LOGIN_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
   LOGIN_LOCK_MINUTES: z.coerce.number().int().positive().default(15),
 
+  // Presensi mandiri (scan QR + GPS)
+  QR_ROTATE_SECONDS: z.coerce.number().int().min(10).max(300).default(30),
+  CHECKIN_OPEN_BEFORE_MINUTES: z.coerce.number().int().min(0).max(120).default(15),
+  CHECKIN_LATE_MINUTES: z.coerce.number().int().min(0).max(120).default(10),
+  CHECKIN_MAX_ACCURACY_M: z.coerce.number().int().min(10).max(1000).default(150),
+
   WHACENTER_ENABLED: bool.default(false),
   WHACENTER_API_URL: z.url().default('https://app.whacenter.com/api/send'),
   WHACENTER_DEVICE_ID: z.string().default(''),

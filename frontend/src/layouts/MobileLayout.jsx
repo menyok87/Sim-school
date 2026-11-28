@@ -3,7 +3,7 @@
  * Di layar lebar konten dibatasi max-w agar tetap nyaman dibaca.
  */
 import { NavLink, Outlet } from 'react-router';
-import { ClipboardCheck, Home, UserRound } from 'lucide-react';
+import { ClipboardCheck, Home, ScanLine, UserRound } from 'lucide-react';
 import { useAuthStore } from '../features/auth/store';
 import { cn } from '../lib/cn';
 
@@ -14,6 +14,8 @@ function navFor(role) {
     : { to: '/riwayat-presensi', label: 'Presensi', icon: ClipboardCheck };
   return [
     { to: '/', label: 'Beranda', icon: Home, end: true },
+    // Siswa: tombol Scan presensi selalu dekat dengan jempol
+    ...(role === 'siswa' ? [{ to: '/scan', label: 'Scan', icon: ScanLine }] : []),
     attendance,
     { to: '/profil', label: 'Profil', icon: UserRound },
   ];
