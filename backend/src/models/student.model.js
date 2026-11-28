@@ -56,3 +56,28 @@ export async function findByUserId(userId, db = pool) {
   );
   return rows[0] ?? null;
 }
+
+/** ID siswa yang menjadi anak dari user orang tua tsb */
+export async function findChildIdsOfParentUser(parentUserId, db = pool) {
+  const { rows } = await db.query(
+    `SELECT sp.student_id FROM student_parents sp
+       JOIN parents p ON p.id = sp.parent_id
+      WHERE p.user_id = $1`,
+    [parentUserId],
+  );
+  return rows.map((r) => r.student_id);
+}
+
+/** Kontak orang tua (yang punya nomor HP) dari seorang siswa */
+export async function findParentContacts(studentId, db = pool) {
+  const { rows } = await db.query(
+    `SELECT pu.id AS user_id, pu.name, pu.phone
+       FROM student_parents sp
+       JOIN parents p ON p.id = sp.parent_id
+       JOIN users pu  ON pu.id = p.user_id AND pu.deleted_at IS NULL AND pu.is_active
+      WHERE sp.student_id = $1 AND pu.phone IS NOT NULL
+      ORDER BY sp.is_primary DESC`,
+    [studentId],
+  );
+  return rows;
+}

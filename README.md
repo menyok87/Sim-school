@@ -26,6 +26,7 @@ psql -d sim_sekolah -f database/seed.sql
 #    Database lama? jalankan migrasi yang belum pernah dijalankan, berurutan:
 #    psql -d sim_sekolah -f database/migrations/002_auth.sql
 #    psql -d sim_sekolah -f database/migrations/003_checkin.sql
+#    psql -d sim_sekolah -f database/migrations/004_payments.sql
 #    lalu isi titik lokasi sekolah (lihat "Presensi mandiri" di bawah)
 
 # 2. API
@@ -99,6 +100,49 @@ VALUES ('Kampus Utama', -6.175392, 106.827153, 150);   -- ambil koordinat dari G
 Kode error check-in: `QR_INVALID`, `QR_EXPIRED`, `SESSION_CLOSED` (410), `WRONG_CLASS`, `OUTSIDE_SCHOOL`,
 `LOCATION_INACCURATE`, `GEOFENCE_NOT_SET`, `ALREADY_RECORDED` (409). Pengaturan ada di `.env`
 (`QR_ROTATE_SECONDS`, `CHECKIN_OPEN_BEFORE_MINUTES`, `CHECKIN_LATE_MINUTES`, `CHECKIN_MAX_ACCURACY_M`).
+
+## Pembayaran SPP via QRIS
+
+Alur: **Tagihan** → *Bayar dengan QRIS* → QR nominal pas (berlaku 15 menit) → bayar dari e-wallet /
+m-banking apa pun → webhook gateway → tagihan **Lunas** → WhatsApp bukti bayar ke orang tua.
+Aplikasi mem-polling status tiap 4 detik, jadi layar siswa & orang tua berubah otomatis.
+
+- **Gateway**: Midtrans Core API (QRIS) lewat adapter (`backend/src/services/payment/providers/`).
+  Gateway lain (Xendit, Tripay, ...) cukup ditambah sebagai adapter baru.
+- **Mode `mock`** (default development): tanpa akun gateway; tombol *Simulasikan bayar* muncul di layar QR.
+  Ditolak otomatis bila `NODE_ENV=production`.
+- **Keamanan & konsistensi**
+  - Webhook diverifikasi signature-nya (SHA-512), lalu status **dicek ulang ke API gateway**; isi webhook
+    tidak pernah dipercaya mentah-mentah. Semua webhook dicatat di `payment_notifications`.
+  - Idempoten: webhook berulang tidak menambah pembayaran; status sukses tidak pernah diturunkan.
+  - Nominal dari gateway harus sama dengan nominal QR; jika tidak, tagihan **tidak** ditandai lunas.
+  - Maksimal satu QR aktif per tagihan (dijamin unique index): siswa & orang tua yang menekan
+    *Bayar* bersamaan mendapat QR yang sama.
+  - Jika webhook tidak sampai (mis. server lokal), polling aplikasi menyinkronkan status langsung ke gateway.
+- **Admin** (`/keuangan`): ringkasan tunggakan, filter & pencarian, dan *Buat SPP* untuk membuat tagihan
+  satu periode bagi semua siswa aktif (aman dijalankan ulang).
+
+Mengaktifkan Midtrans:
+
+```bash
+# backend/.env
+PAYMENT_PROVIDER=midtrans
+MIDTRANS_SERVER_KEY=SB-Mid-server-xxxx     # sandbox dulu; jangan commit nilai asli
+MIDTRANS_IS_PRODUCTION=false
+```
+
+Lalu di Dashboard Midtrans → Settings → Payment → *Notification URL*:
+`https://<domain-api>/api/v1/payments/webhook/midtrans`, dan pastikan metode QRIS aktif di akun Anda.
+
+| Method | Endpoint | Role | Keterangan |
+|--------|----------|------|------------|
+| `GET` | `/api/v1/invoices?status=&year=&month=&student_id=&search=` | admin, siswa, orang tua | Daftar + ringkasan. Siswa: miliknya; orang tua: anaknya |
+| `GET` | `/api/v1/invoices/:id` | admin, siswa, orang tua | Detail + riwayat pembayaran |
+| `POST` | `/api/v1/invoices/:id/pay-qris` | siswa, orang tua | Buat QR (atau kembalikan QR yang masih aktif) |
+| `POST` | `/api/v1/invoices/generate-spp` | admin | `{ period_year, period_month, amount, due_date, class_id? }` |
+| `GET` | `/api/v1/payments/:id` | admin, siswa, orang tua | Status pembayaran (di-polling) |
+| `POST` | `/api/v1/payments/webhook/midtrans` | publik | Webhook Midtrans (signature) |
+| `POST` | `/api/v1/payments/mock/:orderId/pay` | dev | Simulasi bayar (hanya `PAYMENT_PROVIDER=mock`) |
 
 ## API Auth — `/api/v1/auth`
 

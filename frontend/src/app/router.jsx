@@ -17,6 +17,9 @@ const AttendanceSheetPage = lazy(() => import('../features/attendance/pages/Atte
 const AttendanceHistoryPage = lazy(() => import('../features/attendance/pages/AttendanceHistoryPage'));
 const QrSessionPage = lazy(() => import('../features/checkin/pages/QrSessionPage'));
 const ScanPage = lazy(() => import('../features/checkin/pages/ScanPage'));
+const InvoiceListPage = lazy(() => import('../features/finance/pages/InvoiceListPage'));
+const InvoiceDetailPage = lazy(() => import('../features/finance/pages/InvoiceDetailPage'));
+const FinanceAdminPage = lazy(() => import('../features/finance/pages/FinanceAdminPage'));
 
 const page = (Component) => (
   <Suspense fallback={<SplashScreen />}><Component /></Suspense>
@@ -40,7 +43,14 @@ export const router = createBrowserRouter([
         },
         {
           element: <ProtectedRoute roles={[ROLES.SISWA, ROLES.ORANG_TUA]} />,
-          children: [{ path: 'riwayat-presensi', element: page(AttendanceHistoryPage) }],
+          children: [
+            { path: 'riwayat-presensi', element: page(AttendanceHistoryPage) },
+            { path: 'tagihan', element: page(InvoiceListPage) },
+          ],
+        },
+        {
+          element: <ProtectedRoute roles={[ROLES.ADMIN]} />,
+          children: [{ path: 'keuangan', element: page(FinanceAdminPage) }],
         },
       ],
     }],
@@ -56,6 +66,10 @@ export const router = createBrowserRouter([
   {
     element: <ProtectedRoute roles={[ROLES.SISWA]} />,
     children: [{ path: '/scan', element: page(ScanPage) }],
+  },
+  {
+    element: <ProtectedRoute roles={[ROLES.ADMIN, ROLES.SISWA, ROLES.ORANG_TUA]} />,
+    children: [{ path: '/tagihan/:id', element: page(InvoiceDetailPage) }],
   },
   { path: '*', element: <Navigate to="/" replace /> },
 ]);
