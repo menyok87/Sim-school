@@ -3,7 +3,7 @@
  * Di layar lebar konten dibatasi max-w agar tetap nyaman dibaca.
  */
 import { NavLink, Outlet } from 'react-router';
-import { ClipboardCheck, Home, ScanLine, UserRound } from 'lucide-react';
+import { ClipboardCheck, Home, Receipt, ScanLine, UserRound, Wallet } from 'lucide-react';
 import { useAuthStore } from '../features/auth/store';
 import { cn } from '../lib/cn';
 
@@ -12,11 +12,17 @@ function navFor(role) {
   const attendance = ['admin', 'guru'].includes(role)
     ? { to: '/presensi', label: 'Presensi', icon: ClipboardCheck }
     : { to: '/riwayat-presensi', label: 'Presensi', icon: ClipboardCheck };
+  const finance = {
+    admin: { to: '/keuangan', label: 'Keuangan', icon: Wallet },
+    siswa: { to: '/tagihan', label: 'Tagihan', icon: Receipt },
+    orang_tua: { to: '/tagihan', label: 'Tagihan', icon: Receipt },
+  }[role];
   return [
     { to: '/', label: 'Beranda', icon: Home, end: true },
     // Siswa: tombol Scan presensi selalu dekat dengan jempol
     ...(role === 'siswa' ? [{ to: '/scan', label: 'Scan', icon: ScanLine }] : []),
     attendance,
+    ...(finance ? [finance] : []),
     { to: '/profil', label: 'Profil', icon: UserRound },
   ];
 }
@@ -41,11 +47,11 @@ export default function MobileLayout() {
         <ul className="mx-auto flex max-w-md justify-around">
           {NAV.map(({ to, label, icon: Icon, end }) => (
             <li key={to}>
-              <NavLink to={to} end={end} className="group flex flex-col items-center gap-1 px-4 py-1 text-xs">
+              <NavLink to={to} end={end} className="group flex flex-col items-center gap-1 px-2 py-1 text-xs">
                 {({ isActive }) => (
                   <>
                     <span className={cn(
-                      'grid h-8 w-16 place-items-center rounded-full transition',
+                      'grid h-8 w-14 place-items-center rounded-full transition',
                       isActive ? 'bg-sky-400/25 text-sky-200' : 'text-white/60 group-hover:bg-white/10',
                     )}
                     >

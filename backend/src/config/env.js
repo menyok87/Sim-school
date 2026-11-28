@@ -37,6 +37,15 @@ const schema = z.object({
   CHECKIN_LATE_MINUTES: z.coerce.number().int().min(0).max(120).default(10),
   CHECKIN_MAX_ACCURACY_M: z.coerce.number().int().min(10).max(1000).default(150),
 
+  // Pembayaran (payment gateway)
+  //  mock     : simulasi lokal tanpa akun gateway (development/testing)
+  //  midtrans : Midtrans Core API (QRIS)
+  PAYMENT_PROVIDER: z.enum(['mock', 'midtrans']).default('mock'),
+  QRIS_EXPIRY_MINUTES: z.coerce.number().int().min(5).max(1440).default(15),
+  MIDTRANS_SERVER_KEY: z.string().default(''),
+  MIDTRANS_IS_PRODUCTION: bool.default(false),
+  MIDTRANS_API_URL: z.string().default(''), // opsional: override base URL (mis. untuk testing)
+
   WHACENTER_ENABLED: bool.default(false),
   WHACENTER_API_URL: z.url().default('https://app.whacenter.com/api/send'),
   WHACENTER_DEVICE_ID: z.string().default(''),
@@ -54,6 +63,15 @@ if (!parsed.success) {
 }
 
 const env = parsed.data;
+
+if (env.PAYMENT_PROVIDER === 'midtrans' && !env.MIDTRANS_SERVER_KEY) {
+  console.error('❌ PAYMENT_PROVIDER=midtrans tetapi MIDTRANS_SERVER_KEY kosong.');
+  process.exit(1);
+}
+if (env.PAYMENT_PROVIDER === 'mock' && env.NODE_ENV === 'production') {
+  console.error('❌ PAYMENT_PROVIDER=mock tidak boleh dipakai di production.');
+  process.exit(1);
+}
 
 if (env.WHACENTER_ENABLED && !env.WHACENTER_DEVICE_ID) {
   console.error('❌ WHACENTER_ENABLED=true tetapi WHACENTER_DEVICE_ID kosong.');

@@ -53,7 +53,8 @@ backend/
     │   ├── auth.routes.js        # + rate limiter login/refresh
     │   ├── attendance.routes.js
     │   ├── schedule.routes.js    # GET /schedules?date= (jadwal + progres presensi)
-    │   └── attendanceSession.routes.js  # sesi QR presensi (guru)
+    │   ├── attendanceSession.routes.js  # sesi QR presensi (guru)
+    │   └── payment.routes.js     # /invoices & /payments (QRIS, webhook)
     ├── middlewares/
     │   ├── auth.middleware.js    # verifikasi JWT → req.user
     │   ├── role.middleware.js    # authorize('admin','guru')
@@ -72,11 +73,18 @@ backend/
     │   ├── attendance.service.js               # logika bisnis presensi
     │   ├── schedule.service.js                 # jadwal per tanggal
     │   ├── checkIn.service.js                  # sesi QR & presensi mandiri (QR + geofence)
+    │   ├── payment.service.js                  # tagihan, QRIS, webhook idempoten, bukti bayar WA
+    │   └── payment/
+    │       ├── gateway.js                      # pemilih adapter (PAYMENT_PROVIDER)
+    │       └── providers/                      # midtrans.provider.js, mock.provider.js
     │   ├── attendanceNotification.service.js   # susun & kirim WA ke orang tua
     │   └── whatsapp.service.js                 # client Whacenter (retry, timeout, dry-run)
     ├── models/
     │   ├── user.model.js
     │   ├── refreshToken.model.js
+    │   ├── invoice.model.js
+    │   ├── payment.model.js
+    │   ├── paymentNotification.model.js
     │   ├── attendance.model.js
     │   ├── schedule.model.js
     │   ├── student.model.js
@@ -88,6 +96,7 @@ backend/
         ├── token.js              # JWT access token, refresh token & hash
         ├── qrToken.js            # token QR presensi berganti tiap 30 detik (HMAC)
         ├── geo.js                # jarak Haversine (geofence)
+        ├── money.js              # format rupiah, nama bulan
         ├── password.js           # bcrypt hash/verify
         ├── phone.js              # normalisasi 08xx → 628xx
         └── date.js               # helper tanggal & zona WIB
@@ -149,14 +158,17 @@ frontend/
     │   │   └── pages/            # ScheduleListPage & AttendanceSheetPage (guru/admin), AttendanceHistoryPage (siswa/ortu)
     │   ├── checkin/
     │   │   ├── api.js            # openSession, fetchQr, closeSession, checkIn
-    │   │   ├── components/       # QrCode (canvas)
+    │   │   ├── components/       # (QrCode dipindah ke components/ui)
     │   │   └── pages/            # QrSessionPage (guru), ScanPage (siswa: kamera + GPS)
     │   ├── schedules/
     │   ├── grades/
     │   ├── classes/
     │   ├── subjects/
     │   ├── users/
-    │   └── finance/              # invoices, checkout payment gateway, riwayat bayar
+    │   └── finance/
+    │       ├── api.js            # invoices, payWithQris, fetchPayment (polling), generateSpp
+    │       ├── components/       # QrisPanel (QR + hitung mundur + unduh), InvoiceStatusBadge
+    │       └── pages/            # InvoiceListPage, InvoiceDetailPage (siswa/ortu), FinanceAdminPage (admin)
     │
     ├── lib/
     │   ├── api.js                # instance axios: inject token, 401 → refresh → ulangi request

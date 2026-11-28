@@ -11,7 +11,7 @@ import { useNavigate, useParams } from 'react-router';
 import { ArrowLeft, CheckCircle2, Lock, MapPin, ScanLine } from 'lucide-react';
 import { closeSession, fetchQr, openSession } from '../api';
 import { attendanceKeys, fetchSheet } from '../../attendance/api';
-import { QrCode } from '../components/QrCode';
+import { QrCode } from '../../../components/ui/QrCode';
 import { STATUS_BY_KEY } from '../../../constants/attendanceStatus';
 import { todayWIB } from '../../../lib/date';
 import { cn } from '../../../lib/cn';
