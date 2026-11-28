@@ -69,6 +69,24 @@ INSERT INTO invoices (invoice_number, student_id, academic_year_id, category, de
 SELECT 'INV/2026/11/' || LPAD(s.id::text, 6, '0'), s.id, c.academic_year_id, 'SPP', 'SPP November 2026', 11, 2026, 350000, '2026-11-10'
 FROM students s JOIN classes c ON c.id = s.class_id;
 
+-- Contoh penilaian Matematika XI IPA 1 + nilai (kolom lain di grades diisi trigger)
+INSERT INTO assessments (academic_year_id, class_id, subject_id, teacher_id, created_by, type, title, assessed_at, weight)
+SELECT ay.id, c.id, sb.id, t.id, t.user_id, v.type::grade_type, v.title, v.d::date, v.w
+FROM (VALUES ('tugas', 'Tugas 1 - Matriks', '2026-08-10', 1),
+             ('uh', 'UH 1 - Matriks', '2026-08-24', 2),
+             ('uts', 'UTS Ganjil', '2026-09-28', 3)) AS v(type, title, d, w)
+CROSS JOIN academic_years ay CROSS JOIN classes c CROSS JOIN subjects sb
+JOIN teachers t ON TRUE JOIN users tu ON tu.id = t.user_id AND tu.username = 'budi'
+WHERE ay.is_active AND c.name = 'XI IPA 1' AND sb.code = 'MTK-W';
+
+INSERT INTO grades (assessment_id, student_id, score)
+SELECT a.id, s.id, v.score
+FROM (VALUES ('Tugas 1 - Matriks', 'andi', 85), ('Tugas 1 - Matriks', 'bunga', 92), ('Tugas 1 - Matriks', 'citra', 70),
+             ('UH 1 - Matriks', 'andi', 78), ('UH 1 - Matriks', 'bunga', 88), ('UH 1 - Matriks', 'citra', 64),
+             ('UTS Ganjil', 'andi', 80), ('UTS Ganjil', 'bunga', 95), ('UTS Ganjil', 'citra', 68)) AS v(title, username, score)
+JOIN assessments a ON a.title = v.title
+JOIN users u ON u.username = v.username JOIN students s ON s.user_id = u.id;
+
 -- Titik lokasi sekolah untuk presensi GPS (ganti dengan koordinat sekolah Anda)
 INSERT INTO geofences (name, latitude, longitude, radius_m)
 VALUES ('Kampus Utama', -6.175392, 106.827153, 150);

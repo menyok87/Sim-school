@@ -15,6 +15,7 @@ const MENUS = {
   admin: [
     { label: 'Pengguna', icon: Users },
     { label: 'Kelas & Jurusan', icon: School },
+    { label: 'Nilai', icon: GraduationCap, to: '/nilai' },
     { label: 'Mata Pelajaran', icon: BookOpen },
     { label: 'Jadwal', icon: CalendarDays },
     { label: 'Presensi', icon: ClipboardCheck, to: '/presensi' },
@@ -23,19 +24,19 @@ const MENUS = {
   guru: [
     { label: 'Isi Presensi', icon: ClipboardCheck, to: '/presensi' },
     { label: 'Jadwal Mengajar', icon: CalendarDays },
-    { label: 'Input Nilai', icon: GraduationCap },
+    { label: 'Input Nilai', icon: GraduationCap, to: '/nilai' },
     { label: 'Kelas Saya', icon: School },
   ],
   siswa: [
     { label: 'Scan Presensi', icon: ScanLine, to: '/scan' },
     { label: 'Jadwal', icon: CalendarDays },
     { label: 'Presensi Saya', icon: ClipboardCheck, to: '/riwayat-presensi' },
-    { label: 'Nilai', icon: GraduationCap },
+    { label: 'Nilai', icon: GraduationCap, to: '/nilai-saya' },
     { label: 'Tagihan', icon: Receipt, to: '/tagihan' },
   ],
   orang_tua: [
     { label: 'Presensi Anak', icon: ClipboardCheck, to: '/riwayat-presensi' },
-    { label: 'Nilai Anak', icon: GraduationCap },
+    { label: 'Nilai Anak', icon: GraduationCap, to: '/nilai-saya' },
     { label: 'Tagihan SPP', icon: Receipt, to: '/tagihan' },
     { label: 'Jadwal Anak', icon: CalendarDays },
   ],

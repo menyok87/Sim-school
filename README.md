@@ -27,6 +27,7 @@ psql -d sim_sekolah -f database/seed.sql
 #    psql -d sim_sekolah -f database/migrations/002_auth.sql
 #    psql -d sim_sekolah -f database/migrations/003_checkin.sql
 #    psql -d sim_sekolah -f database/migrations/004_payments.sql
+#    psql -d sim_sekolah -f database/migrations/005_assessments.sql
 #    lalu isi titik lokasi sekolah (lihat "Presensi mandiri" di bawah)
 
 # 2. API
@@ -100,6 +101,35 @@ VALUES ('Kampus Utama', -6.175392, 106.827153, 150);   -- ambil koordinat dari G
 Kode error check-in: `QR_INVALID`, `QR_EXPIRED`, `SESSION_CLOSED` (410), `WRONG_CLASS`, `OUTSIDE_SCHOOL`,
 `LOCATION_INACCURATE`, `GEOFENCE_NOT_SET`, `ALREADY_RECORDED` (409). Pengaturan ada di `.env`
 (`QR_ROTATE_SECONDS`, `CHECKIN_OPEN_BEFORE_MINUTES`, `CHECKIN_LATE_MINUTES`, `CHECKIN_MAX_ACCURACY_M`).
+
+## Input nilai
+
+- **Guru** (`/nilai`): kelas + mapel yang diampu (diturunkan dari jadwal tahun ajaran aktif) →
+  **Penilaian baru** (jenis, judul, tanggal, bobot) → lembar input nilai seluruh siswa.
+  Ketik nilai lalu Enter untuk pindah ke siswa berikutnya; koma/titik desimal diterima; nilai di bawah KKM
+  berwarna merah; statistik langsung terhitung; hanya nilai yang berubah yang disimpan.
+- **Rekap** per kelas+mapel: nilai akhir, predikat, ketuntasan, dan **unduh CSV** (siap dibuka di Excel
+  versi Indonesia: pemisah `;`, desimal koma, UTF-8 BOM).
+- **Siswa / orang tua** (`/nilai-saya`): nilai akhir & predikat per mapel, rincian setiap penilaian.
+
+Aturan perhitungan (`backend/src/utils/grading.js`):
+
+- **Nilai akhir** = Σ(nilai × bobot) / Σ(bobot) dari penilaian yang sudah dinilai.
+  Bobot bawaan: Tugas/Kuis 1, UH/Praktik/Proyek 2, UTS 3, UAS 4 (bisa diubah per penilaian).
+- **Predikat** berdasarkan KKM mapel: D < KKM (belum tuntas); rentang KKM–100 dibagi tiga untuk C, B, A.
+  Contoh KKM 75: C 75–83,32 · B 83,33–91,66 · A ≥ 91,67.
+- Kolom jenis/judul/bobot/tanggal di `grades` disalin dari `assessments` dan dijaga tetap sama oleh
+  trigger database, sehingga mengubah bobot penilaian otomatis berlaku untuk semua nilainya.
+
+| Method | Endpoint | Role | Keterangan |
+|--------|----------|------|------------|
+| `GET` | `/api/v1/grades/teaching` | admin, guru | Kelas + mapel yang diampu |
+| `GET` | `/api/v1/assessments?class_id=&subject_id=` | admin, guru | Daftar penilaian + statistik |
+| `POST` | `/api/v1/assessments` | admin, guru | `{ class_id, subject_id, type, title, assessed_at, weight? }` |
+| `GET` / `PATCH` / `DELETE` | `/api/v1/assessments/:id` | admin, guru | Lembar nilai / ubah / hapus (nilai ikut terhapus) |
+| `PUT` | `/api/v1/assessments/:id/scores` | admin, guru | `{ scores: [{ student_id, score \| null, note? }] }` — `null` mengosongkan |
+| `GET` | `/api/v1/grades/recap?class_id=&subject_id=&format=json\|csv` | admin, guru | Rekap kelas |
+| `GET` | `/api/v1/grades/students/:studentId` | semua | Rapor nilai. Siswa: miliknya; orang tua: anaknya |
 
 ## Pembayaran SPP via QRIS
 
