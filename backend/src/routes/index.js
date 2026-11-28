@@ -4,14 +4,15 @@
 import { Router } from 'express';
 import authRoutes from './auth.routes.js';
 import attendanceRoutes from './attendance.routes.js';
+import scheduleRoutes from './schedule.routes.js';
 
 const router = Router();
 
 router.use('/auth', authRoutes);
 router.use('/attendances', attendanceRoutes);
+router.use('/schedules', scheduleRoutes);
 // router.use('/users', userRoutes);
 // router.use('/classes', classRoutes);
-// router.use('/schedules', scheduleRoutes);
 // router.use('/grades', gradeRoutes);
 // router.use('/invoices', invoiceRoutes);
 // router.use('/payments', paymentRoutes);   // termasuk webhook payment gateway

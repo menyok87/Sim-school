@@ -3,15 +3,25 @@
  * Di layar lebar konten dibatasi max-w agar tetap nyaman dibaca.
  */
 import { NavLink, Outlet } from 'react-router';
-import { Home, UserRound } from 'lucide-react';
+import { ClipboardCheck, Home, UserRound } from 'lucide-react';
+import { useAuthStore } from '../features/auth/store';
 import { cn } from '../lib/cn';
 
-const NAV = [
-  { to: '/', label: 'Beranda', icon: Home, end: true },
-  { to: '/profil', label: 'Profil', icon: UserRound },
-];
+/** Menu bottom nav per role: guru/admin mengisi presensi, siswa/ortu melihat riwayat */
+function navFor(role) {
+  const attendance = ['admin', 'guru'].includes(role)
+    ? { to: '/presensi', label: 'Presensi', icon: ClipboardCheck }
+    : { to: '/riwayat-presensi', label: 'Presensi', icon: ClipboardCheck };
+  return [
+    { to: '/', label: 'Beranda', icon: Home, end: true },
+    attendance,
+    { to: '/profil', label: 'Profil', icon: UserRound },
+  ];
+}
 
 export default function MobileLayout() {
+  const role = useAuthStore((s) => s.user.role);
+  const NAV = navFor(role);
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="pt-safe sticky top-0 z-10 border-b border-white/10 bg-brand-900/60 px-5 pb-3 backdrop-blur-xl">
@@ -29,7 +39,7 @@ export default function MobileLayout() {
         <ul className="mx-auto flex max-w-md justify-around">
           {NAV.map(({ to, label, icon: Icon, end }) => (
             <li key={to}>
-              <NavLink to={to} end={end} className="group flex flex-col items-center gap-1 px-6 py-1 text-xs">
+              <NavLink to={to} end={end} className="group flex flex-col items-center gap-1 px-4 py-1 text-xs">
                 {({ isActive }) => (
                   <>
                     <span className={cn(

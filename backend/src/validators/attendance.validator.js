@@ -3,6 +3,7 @@
  * Pesan error dalam Bahasa Indonesia agar bisa langsung ditampilkan di UI.
  */
 import { z } from 'zod';
+import { todayInSchoolTz } from '../utils/date.js';
 
 export const ATTENDANCE_STATUSES = ['hadir', 'sakit', 'izin', 'alpa', 'bolos', 'terlambat'];
 
@@ -48,7 +49,7 @@ export const studentIdParams = z.object({ studentId: id('studentId') });
 export const studentHistoryQuery = z
   .object({ from: dateStr.optional(), to: dateStr.optional() })
   .transform(({ from, to }) => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayInSchoolTz(); // WIB, bukan UTC
     return { from: from ?? `${today.slice(0, 8)}01`, to: to ?? today }; // default: bulan berjalan
   })
   .refine(({ from, to }) => from <= to, { message: '"from" tidak boleh setelah "to"', path: ['from'] });

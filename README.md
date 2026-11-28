@@ -14,7 +14,7 @@ Role: **Admin**, **Guru**, **Siswa**, **Orang Tua**.
 | `docs/ARCHITECTURE.md` | Arsitektur, struktur folder backend & frontend, strategi state management |
 | `database/migrations/` | Migrasi untuk database yang sudah ada (mis. `002_auth.sql` dari Tahap 1 → 2) |
 | `backend/` | API Express — modul **Auth** dan **Presensi Harian** (+ trigger WhatsApp) |
-| `frontend/` | React + Vite + Tailwind v4 + Capacitor — login, beranda per role, profil & keamanan akun |
+| `frontend/` | React + Vite + Tailwind v4 + Capacitor — login, beranda per role, presensi, profil & keamanan akun |
 
 ## Menjalankan backend
 
@@ -99,6 +99,16 @@ Error membawa `code` untuk ditangani frontend: `INVALID_CREDENTIALS`, `ACCOUNT_L
 | `GET` | `/?schedule_id=&date=` | admin, guru | Lembar presensi satu jadwal (siswa yang belum diabsen tetap muncul) |
 | `PATCH` | `/:id` | admin, guru | Koreksi satu presensi; jika berubah ke `alpa`/`bolos` → WA |
 | `GET` | `/students/:studentId?from=&to=` | semua | Riwayat + rekap. Siswa: miliknya; orang tua: anaknya |
+
+Pendukung: `GET /api/v1/schedules?date=` (admin, guru) — jadwal pada tanggal tsb (guru: hanya yang ia ampu)
+beserta progres presensi (`recorded` / `total_students`).
+
+### Fitur presensi di aplikasi
+- **Guru/Admin** (`/presensi`): pilih tanggal → daftar jadwal + progres → lembar presensi.
+  Siswa yang belum diabsen otomatis "Hadir"; guru cukup mengubah yang tidak hadir. Hanya baris yang
+  berubah yang dikirim. Peringatan sebelum meninggalkan halaman dengan perubahan belum disimpan.
+- **Siswa / Orang tua** (`/riwayat-presensi`): rekap bulanan, tingkat kehadiran, riwayat per tanggal;
+  orang tua dengan beberapa anak memilih anak lewat chip.
 
 Contoh request:
 

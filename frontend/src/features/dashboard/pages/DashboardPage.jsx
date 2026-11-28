@@ -5,9 +5,11 @@
 import {
   BookOpen, CalendarDays, ClipboardCheck, GraduationCap, Receipt, School, Users, Wallet,
 } from 'lucide-react';
+import { Link } from 'react-router';
 import { useAuthStore } from '../../auth/store';
 import { ROLE_LABEL } from '../../../constants/roles';
 import { GlassCard } from '../../../components/ui/GlassCard';
+import { cn } from '../../../lib/cn';
 
 const MENUS = {
   admin: [
@@ -15,23 +17,23 @@ const MENUS = {
     { label: 'Kelas & Jurusan', icon: School },
     { label: 'Mata Pelajaran', icon: BookOpen },
     { label: 'Jadwal', icon: CalendarDays },
-    { label: 'Rekap Presensi', icon: ClipboardCheck },
+    { label: 'Presensi', icon: ClipboardCheck, to: '/presensi' },
     { label: 'Keuangan', icon: Wallet },
   ],
   guru: [
-    { label: 'Isi Presensi', icon: ClipboardCheck },
+    { label: 'Isi Presensi', icon: ClipboardCheck, to: '/presensi' },
     { label: 'Jadwal Mengajar', icon: CalendarDays },
     { label: 'Input Nilai', icon: GraduationCap },
     { label: 'Kelas Saya', icon: School },
   ],
   siswa: [
     { label: 'Jadwal', icon: CalendarDays },
-    { label: 'Presensi Saya', icon: ClipboardCheck },
+    { label: 'Presensi Saya', icon: ClipboardCheck, to: '/riwayat-presensi' },
     { label: 'Nilai', icon: GraduationCap },
     { label: 'Tagihan', icon: Receipt },
   ],
   orang_tua: [
-    { label: 'Presensi Anak', icon: ClipboardCheck },
+    { label: 'Presensi Anak', icon: ClipboardCheck, to: '/riwayat-presensi' },
     { label: 'Nilai Anak', icon: GraduationCap },
     { label: 'Tagihan SPP', icon: Receipt },
     { label: 'Jadwal Anak', icon: CalendarDays },
@@ -62,7 +64,8 @@ function ProfileSummary({ user }) {
 
 export default function DashboardPage() {
   const user = useAuthStore((s) => s.user);
-  const menus = MENUS[user.role] ?? [];
+  // Menu yang sudah tersedia ditampilkan lebih dulu
+  const menus = [...(MENUS[user.role] ?? [])].sort((a, b) => Boolean(b.to) - Boolean(a.to));
 
   return (
     <div className="space-y-6">
@@ -78,19 +81,31 @@ export default function DashboardPage() {
       <section>
         <h2 className="mb-3 px-1 text-sm font-semibold uppercase tracking-wide text-white/50">Menu</h2>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {menus.map(({ label, icon: Icon }) => (
-            <li key={label}>
-              <GlassCard className="flex h-full flex-col items-start gap-3 p-4">
+          {menus.map(({ label, icon: Icon, to }) => {
+            const content = (
+              <>
                 <div className="grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-brand-500/60 to-sky-500/60">
                   <Icon aria-hidden className="size-5" />
                 </div>
                 <div>
                   <p className="font-semibold leading-tight">{label}</p>
-                  <p className="mt-0.5 text-xs text-white/40">Segera hadir</p>
+                  <p className={cn('mt-0.5 text-xs', to ? 'text-sky-200/80' : 'text-white/40')}>
+                    {to ? 'Buka' : 'Segera hadir'}
+                  </p>
                 </div>
-              </GlassCard>
-            </li>
-          ))}
+              </>
+            );
+            const cardClass = 'glass flex h-full flex-col items-start gap-3 rounded-3xl p-4';
+            return (
+              <li key={label}>
+                {to ? (
+                  <Link to={to} className={cn(cardClass, 'transition hover:bg-white/15 active:scale-[0.98]')}>{content}</Link>
+                ) : (
+                  <div className={cn(cardClass, 'opacity-70')}>{content}</div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </section>
     </div>

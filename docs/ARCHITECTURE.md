@@ -51,7 +51,8 @@ backend/
     ├── routes/
     │   ├── index.js              # registry semua modul → /api/v1
     │   ├── auth.routes.js        # + rate limiter login/refresh
-    │   └── attendance.routes.js
+    │   ├── attendance.routes.js
+    │   └── schedule.routes.js    # GET /schedules?date= (jadwal + progres presensi)
     ├── middlewares/
     │   ├── auth.middleware.js    # verifikasi JWT → req.user
     │   ├── role.middleware.js    # authorize('admin','guru')
@@ -59,13 +60,16 @@ backend/
     │   └── error.middleware.js   # 404 + error handler terpusat
     ├── validators/
     │   ├── auth.validator.js
-    │   └── attendance.validator.js
+    │   ├── attendance.validator.js
+    │   └── schedule.validator.js
     ├── controllers/
     │   ├── auth.controller.js
-    │   └── attendance.controller.js
+    │   ├── attendance.controller.js
+    │   └── schedule.controller.js
     ├── services/
     │   ├── auth.service.js                     # login, rotasi refresh token, lockout, ganti password
     │   ├── attendance.service.js               # logika bisnis presensi
+    │   ├── schedule.service.js                 # jadwal per tanggal
     │   ├── attendanceNotification.service.js   # susun & kirim WA ke orang tua
     │   └── whatsapp.service.js                 # client Whacenter (retry, timeout, dry-run)
     ├── models/
@@ -136,10 +140,9 @@ frontend/
     │   ├── dashboard/
     │   │   └── pages/            # AdminDashboard, GuruDashboard, SiswaDashboard, OrtuDashboard
     │   ├── attendance/
-    │   │   ├── api.js            # getSheet, submitBulk, updateOne, getStudentHistory
-    │   │   ├── hooks/            # useAttendanceSheet, useSubmitAttendance (React Query)
-    │   │   ├── components/       # StudentAttendanceRow, StatusChips, AttendanceSummary
-    │   │   └── pages/            # TakeAttendancePage (guru), AttendanceHistoryPage (siswa/ortu)
+    │   │   ├── api.js            # fetchSchedules, fetchSheet, submitAttendance, fetchStudentHistory + query keys
+    │   │   ├── components/       # StatusPicker, DateNavigator
+    │   │   └── pages/            # ScheduleListPage & AttendanceSheetPage (guru/admin), AttendanceHistoryPage (siswa/ortu)
     │   ├── schedules/
     │   ├── grades/
     │   ├── classes/
