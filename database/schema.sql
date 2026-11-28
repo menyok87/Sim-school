@@ -53,6 +53,10 @@ CREATE TABLE users (
   avatar_url      VARCHAR(255),
   is_active       BOOLEAN       NOT NULL DEFAULT TRUE,
   last_login_at   TIMESTAMPTZ,
+  -- Proteksi brute-force: akun dikunci sementara setelah N kali gagal login
+  failed_login_attempts SMALLINT NOT NULL DEFAULT 0,
+  locked_until          TIMESTAMPTZ,
+  password_changed_at   TIMESTAMPTZ,
   created_at      TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
   updated_at      TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
   deleted_at      TIMESTAMPTZ
@@ -314,6 +318,30 @@ CREATE TABLE notification_logs (
 );
 CREATE INDEX idx_notification_logs_ref ON notification_logs (reference_table, reference_id);
 CREATE INDEX idx_notification_logs_status ON notification_logs (status, created_at);
+
+-- -----------------------------------------------------------------------------
+-- 9. REFRESH TOKEN — sesi login per perangkat (lihat juga migrations/002_auth.sql)
+--    * Disimpan sebagai HASH SHA-256: jika database bocor, token tidak bisa dipakai.
+--    * family_id: rangkaian token hasil rotasi dari satu kali login. Token lama yang
+--      dipakai ulang (indikasi dicuri) -> seluruh family dicabut.
+-- -----------------------------------------------------------------------------
+CREATE TABLE refresh_tokens (
+  id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id       BIGINT       NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash    CHAR(64)     NOT NULL UNIQUE,
+  family_id     UUID         NOT NULL,
+  device_name   VARCHAR(100),
+  ip_address    VARCHAR(45),
+  user_agent    VARCHAR(255),
+  expires_at    TIMESTAMPTZ  NOT NULL,
+  revoked_at    TIMESTAMPTZ,
+  replaced_by   BIGINT       REFERENCES refresh_tokens(id) ON DELETE SET NULL,
+  last_used_at  TIMESTAMPTZ,
+  created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+CREATE INDEX idx_refresh_tokens_user   ON refresh_tokens (user_id) WHERE revoked_at IS NULL;
+CREATE INDEX idx_refresh_tokens_family ON refresh_tokens (family_id);
+CREATE INDEX idx_refresh_tokens_expiry ON refresh_tokens (expires_at);
 
 -- -----------------------------------------------------------------------------
 -- Pasang trigger updated_at ke semua tabel yang memiliki kolom tersebut

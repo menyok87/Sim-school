@@ -32,11 +32,13 @@ export function errorHandler(err, req, res, _next) {
   let status = 500;
   let message = 'Terjadi kesalahan pada server';
   let errors;
+  let code;
 
   if (err instanceof ApiError) {
     status = err.statusCode;
     message = err.message;
     errors = err.details;
+    code = err.code;
   } else if (err.type === 'entity.parse.failed') {
     // Body JSON rusak
     status = 400;
@@ -59,6 +61,7 @@ export function errorHandler(err, req, res, _next) {
   }
 
   const body = { success: false, message };
+  if (code) body.code = code;
   if (errors) body.errors = errors;
   // Bantu debugging saat development, jangan pernah bocorkan stack di production
   if (!env.isProduction && status >= 500) body.stack = err.stack;

@@ -2,12 +2,13 @@
  * Registry semua route modul. Tambahkan modul baru di sini.
  */
 import { Router } from 'express';
+import authRoutes from './auth.routes.js';
 import attendanceRoutes from './attendance.routes.js';
 
 const router = Router();
 
+router.use('/auth', authRoutes);
 router.use('/attendances', attendanceRoutes);
-// router.use('/auth', authRoutes);
 // router.use('/users', userRoutes);
 // router.use('/classes', classRoutes);
 // router.use('/schedules', scheduleRoutes);

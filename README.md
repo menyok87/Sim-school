@@ -5,22 +5,26 @@ Capacitor (Android), notifikasi WhatsApp via Whacenter, dan payment gateway.
 
 Role: **Admin**, **Guru**, **Siswa**, **Orang Tua**.
 
-## Isi repositori (Tahap 1)
+## Isi repositori
 
 | Path | Isi |
 |------|-----|
 | `database/schema.sql` | Skema PostgreSQL lengkap (users & profil role, kelas/jurusan, mapel, jadwal, presensi, nilai, tagihan, pembayaran, log notifikasi) |
 | `database/seed.sql` | Data contoh untuk development (password semua akun: `password123`) |
 | `docs/ARCHITECTURE.md` | Arsitektur, struktur folder backend & frontend, strategi state management |
-| `backend/` | API Express — modul **Presensi Harian** + trigger WhatsApp |
+| `database/migrations/` | Migrasi untuk database yang sudah ada (mis. `002_auth.sql` dari Tahap 1 → 2) |
+| `backend/` | API Express — modul **Auth** dan **Presensi Harian** (+ trigger WhatsApp) |
+| `frontend/` | React + Vite + Tailwind v4 + Capacitor — login, beranda per role, profil & keamanan akun |
 
 ## Menjalankan backend
 
 ```bash
-# 1. Database
+# 1. Database (instalasi baru)
 createdb sim_sekolah
 psql -d sim_sekolah -f database/schema.sql
 psql -d sim_sekolah -f database/seed.sql
+#    Database dari Tahap 1? cukup jalankan migrasinya:
+#    psql -d sim_sekolah -f database/migrations/002_auth.sql
 
 # 2. API
 cd backend
@@ -28,9 +32,62 @@ cp .env.example .env          # isi DATABASE_URL, JWT_SECRET, WHACENTER_*
 npm install
 npm run dev                   # http://localhost:4000
 
-# 3. Token untuk testing (sebelum modul login dibuat)
-npm run token:dev -- 2 guru "Budi Santoso"
+# 3. Frontend (terminal lain)
+cd frontend
+npm install
+npm run dev                   # http://localhost:5173  (request /api diteruskan ke :4000)
 ```
+
+Akun contoh (password `password123`): `admin`, `budi` / `sari` (guru), `andi` / `bunga` / `citra` (siswa),
+`dedi` / `eko` / `fitri` (orang tua).
+
+### Build APK Android (Capacitor)
+
+```bash
+cd frontend
+echo "VITE_API_URL=https://api.sekolahanda.sch.id/api/v1" > .env.production   # URL server asli
+npx cap add android           # sekali saja, butuh Android Studio / SDK
+npm run cap:sync              # build web + salin ke proyek android
+npm run cap:open              # buka di Android Studio → Build APK
+```
+
+Pastikan `https://localhost` ada di `CORS_ORIGINS` backend (origin WebView Capacitor).
+
+## API Auth — `/api/v1/auth`
+
+| Method | Endpoint | Login? | Keterangan |
+|--------|----------|--------|------------|
+| `POST` | `/login` | – | `{ identifier, password, device_name? }` — identifier = username **atau** email |
+| `POST` | `/refresh` | – | `{ refresh_token }` → pasangan token baru (refresh token dirotasi) |
+| `POST` | `/logout` | – | `{ refresh_token }` — logout perangkat ini |
+| `GET` | `/me` | ✔ | Data user + profil role (NIS & kelas siswa, NIP & kelas perwalian guru, daftar anak orang tua) |
+| `PATCH` | `/password` | ✔ | `{ current_password, new_password }` — sesi lain dicabut, perangkat ini dapat token baru |
+| `GET` | `/sessions` | ✔ | Daftar perangkat yang sedang login |
+| `DELETE` | `/sessions/:sessionId` | ✔ | Akhiri sesi di perangkat lain |
+| `POST` | `/logout-all` | ✔ | Logout dari semua perangkat |
+
+Response login/refresh:
+
+```json
+{ "token_type": "Bearer", "access_token": "…", "expires_in": 900,
+  "refresh_token": "…", "refresh_expires_in": 2592000, "session_id": "uuid", "user": { … } }
+```
+
+Error membawa `code` untuk ditangani frontend: `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED` (423),
+`ACCOUNT_DISABLED` (403), `TOKEN_EXPIRED`, `SESSION_INVALID`, `RATE_LIMITED` (429).
+
+### Desain keamanan
+- **Access token** JWT HS256, 15 menit, hanya di memori client. **Refresh token** acak 384-bit, 30 hari,
+  disimpan di database dalam bentuk hash SHA-256.
+- **Rotasi + deteksi pencurian**: setiap refresh menerbitkan token baru. Jika token lama yang sudah
+  dirotasi dipakai lagi, seluruh sesi turunannya dicabut.
+- **Brute force**: rate limit 10×/15 menit per IP+akun, lalu akun dikunci 15 menit setelah 5× salah password.
+  Username tak dikenal tetap menjalankan bcrypt agar waktu respons tidak membocorkan akun mana yang ada.
+- Ganti password / logout-all / akun dinonaktifkan → sesi berakhir paling lambat 15 menit (umur access token).
+- Frontend: refresh **single-flight** (banyak request 401 → satu refresh) dan dikunci antar-tab
+  dengan Web Locks API, supaya dua tab tidak memakai refresh token yang sama.
+
+> Untuk testing cepat tanpa login: `npm run token:dev -- 2 guru "Budi Santoso"`.
 
 `WHACENTER_ENABLED=false` (default) = mode dry-run: pesan WhatsApp hanya ditulis ke log.
 
